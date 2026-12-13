@@ -1,0 +1,9 @@
+name: Offline tests
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m py_compile linux_agent.py
+      - run: python3 -m unittest -v test_agent
