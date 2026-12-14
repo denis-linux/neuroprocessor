@@ -74,6 +74,53 @@ On a Xeon E5-2697 v4 / RTX 3050 system, the Linux Agent predecessor generated a 
 
 Generalize the tool registry beyond Linux, support typed parameters, independent task-specific tests, permission isolation, safe tool updates and reliable fallback. Measure task success, inference calls avoided, latency and resource consumption on unseen tasks. The copied implementation retains the Linux Agent command and memory paths until the universal architecture is developed.
 
+
+## Next development milestone — MCP-backed procedural knowledge
+
+**Planned architecture, not yet implemented.** Replace direct agent-managed memory files with a dedicated knowledge service exposed through Model Context Protocol (MCP). MCP is the interface, not the database itself. The storage engine, semantic retrieval implementation and deployment model will be selected later.
+
+### Request lifecycle
+
+1. Receive a natural-language request and identify the intended operation and relevant parameters.
+2. Query the knowledge service through MCP for previously learned operations, instructions, tools and error lessons. Use fast semantic retrieval rather than asking the model to scan memory files. Return relevant records and their applicability conditions.
+3. If a suitable verified Python tool exists, execute it with fresh inputs. Preserve a direct execution path without neural inference where routing permits.
+4. If a relevant instruction exists, return the previously learned procedure to the agent and use it to complete the request. An instruction may still require model reasoning; do not confuse instruction reuse with inference-free tool execution.
+5. If knowledge is missing or inapplicable, solve the task using the model and available execution mechanisms.
+6. After execution, assess the actual result and determine whether the task produced new reusable knowledge: a new procedure, command, Python tool, correction or error lesson.
+7. Submit the new or improved knowledge through MCP. Validate it, check for duplicates and conflicts, and save it as a new or updated record. Unverified candidates must not become trusted executable knowledge automatically.
+8. On the next semantically similar request, retrieve the stored procedure or tool rather than rediscovering the solution. If reuse fails, fall back to reasoning and submit a verified correction.
+
+### Knowledge and executable tools
+
+The service should manage two complementary kinds of procedural knowledge:
+
+- **Instructions:** searchable task descriptions, parameterized steps, commands, prerequisites, expected results and error lessons.
+- **Tools:** searchable descriptions of reusable Python programs written by the agent, their source or artifact reference, input/output schemas, applicability conditions, permissions, versions and verification evidence.
+
+The agent should be able to discover a tool semantically, retrieve its interface and invoke it through a controlled execution path. New tools should be tested independently before activation. Existing tools should be updated with version history and rollback support. Semantic similarity alone must not authorize execution; validate parameters, permissions and preconditions.
+
+### Proposed MCP operations (conceptual)
+
+| Operation | Purpose |
+| --- | --- |
+| `search_knowledge` | Find relevant instructions, tools and lessons by meaning. |
+| `get_instruction` | Return the stored procedure and applicability conditions. |
+| `get_tool` | Return a tool's interface, version and verification metadata. |
+| `execute_tool` | Invoke an approved tool with validated fresh inputs. |
+| `submit_learning` | Submit new procedures, tools or corrections for validation and storage. |
+
+These names are illustrative, not a finalized API. The execution service may be separate from the knowledge store. The agent should no longer need to manage knowledge files directly.
+
+### Research and acceptance criteria
+
+- Demonstrate a new task being solved, verified, stored via MCP and reused on a differently worded request.
+- Demonstrate both instruction reuse and automatically generated Python tool reuse.
+- Measure semantic retrieval latency, task success, incorrect matches, inference calls avoided and end-to-end latency.
+- Verify that failed tasks and unsafe or untested tools do not enter trusted memory.
+- Preserve existing working functionality while migrating the memory layer.
+
+This is external procedural learning: the system accumulates reusable capabilities without changing model weights. The immediate milestone is to document this architecture; implementation choices and experiments follow separately.
+
 ## Current implementation and installation
 
 ## Memory
