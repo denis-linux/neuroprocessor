@@ -209,3 +209,17 @@ The goal is a model-independent Linux agent that gradually turns new tasks into 
 Run offline tests: `python3 -m unittest -v test_agent`.
 
 Author: Denis Konovalov. Developed with AI assistance.
+
+## Experimental MCP memory prototype
+
+Run from the repository checkout (Python 3.10+):
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements-mcp.txt
+LINUX_AGENT_MCP=1 LINUX_AGENT_ALLOW_SHELL=1 .venv/bin/python linux_agent.py "Покажи версию ядра Linux"
+.venv/bin/python memory_server.py list
+.venv/bin/python memory_server.py approve RECORD_ID
+```
+
+Use shell mode only on an isolated disposable machine. The first semantic request downloads a multilingual MiniLM model. MCP mode retrieves approved instructions and errors and submits candidate instructions after shell execution. Review candidates before approval: exit code zero alone is not independent verification. Existing direct Python tools and error writing still use legacy files; arbitrary tool synthesis, tool execution through MCP, automatic verification and a persistent MCP session are not implemented. The current stdio client starts a server per request, so model initialization overhead is expected. Both repositories share the default database path; override AGENT_MEMORY_DB to isolate them. The standard installer still installs the legacy standalone agent; use the checkout commands above for MCP mode. Integration tests have not yet been run.
