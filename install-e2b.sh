@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ $# == 1 ]]; then
+  target=$1
+  [[ $target != -* && -n $target ]] || exit 2
+  tmp=$(ssh "$target" 'mktemp /tmp/e2b.XXXXXXXX')
+  [[ $tmp =~ ^/tmp/e2b\.[a-zA-Z0-9]+$ ]] || exit 1
+  ssh "$target" "cat > $tmp" < "$0"
+  ssh -t "$target" "bash $tmp; rc=\$?; rm -f $tmp; exit \$rc"
+  echo 'Open http://127.0.0.1:18080/ after SSH login. Ctrl+C closes the tunnel.'
+  exec ssh -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -N -L 127.0.0.1:18080:127.0.0.1:8080 "$target"
+fi
+[[ $# == 0 && $(uname) == Linux && $EUID != 0 ]] || { echo "Usage: bash $0 [user@host]"; exit 2; }
+dir="$HOME/.local/share/neuroprocessor/e2b"
+mkdir -p "$dir"
+cd "$dir"
+exec 9>install.lock
+flock -n 9 || exit 1
+if ! command -v curl >/dev/null || ! command -v git >/dev/null || ! python3 -c 'import venv,ensurepip' 2>/dev/null; then
+  sudo apt-get update
+  sudo apt-get install -y curl git python3-venv
+fi
+raw=https://raw.githubusercontent.com/denis-linux/neuroprocessor/c9b3cec32e0300b29172b204108bf9279ba7db15/local-e2b
+for p in bench.py neuro_mcp.py gemma_mcp.py; do
+  curl -fsSL --retry 3 "$raw/$p" -o "$p.tmp"
+  mv "$p.tmp" "$p"
+done
+[[ -x venv/bin/python ]] || python3 -m venv venv
+venv/bin/python -m pip install 'mcp>=1.12,<2' httpx psutil rank-bm25
+venv/bin/python neuro_mcp.py --test
+api=http://127.0.0.1:8080
+ready(){
+  curl -fs --max-time 4 "$api/v1/models" | python3 -c 'import json,sys; ids=[x["id"] for x in json.load(sys.stdin)["data"]]; print(ids); sys.exit(not any("gemma-4-e2b-it-q4_k_m" in x.lower() for x in ids))'
+}
+if ready 2>/dev/null; then echo 'Using running E2B server'; exit 0; fi
+python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",8080))' || { echo 'Port 8080 busy. Check /v1/models. Nothing stopped.'; exit 1; }
+file=gemma-4-E2B-it-Q4_K_M.gguf
+repo=lmstudio-community/gemma-4-E2B-it-GGUF
+sha=71e6e8cb64a76da1a734fb8f6ba389d2784950d9902f5e87244fca0a15190c94
+valid(){ [[ -f $1 ]] && echo "$sha  $1" | sha256sum -c -; }
+model="$dir/$file"
+if valid "/mnt/fast/AIMODELS/$repo/$file"; then
+  model="/mnt/fast/AIMODELS/$repo/$file"
+elif ! valid "$model"; then
+  if ! valid "$file.part"; then
+    curl -fL --retry 5 -C - "https://huggingface.co/$repo/resolve/main/$file" -o "$file.part"
+    valid "$file.part" || { echo "Bad SHA256. Move $PWD/$file.part aside and retry."; exit 1; }
+  fi
+  mv "$file.part" "$model"
+fi
+bin=$(command -v llama-server || true)
+for candidate in "$HOME/llama.cpp/build/bin/llama-server" "$HOME/llama-upstream/build/bin/llama-server" "$dir/llama.cpp/build/bin/llama-server"; do
+  if [[ -z $bin && -x $candidate ]]; then bin=$candidate; fi
+done
+if [[ -z $bin ]]; then
+  command -v nvcc || { echo 'Install CUDA Toolkit with nvcc or provide llama-server in PATH'; exit 1; }
+  sudo apt-get update
+  sudo apt-get install -y build-essential cmake libssl-dev libcurl4-openssl-dev
+  [[ -d llama.cpp/.git ]] || git clone --depth 1 https://github.com/ggml-org/llama.cpp.git
+  cmake -S llama.cpp -B llama.cpp/build -DGGML_CUDA=ON -DCMAKE_BUILD_TYPE=Release
+  cmake --build llama.cpp/build --target llama-server -j4
+  bin="$dir/llama.cpp/build/bin/llama-server"
+fi
+printf '#!/bin/bash\nexec %q -m %q -ngl 99 -c 8192 -t 8 -np 1 --jinja --host 127.0.0.1 --port 8080\n' "$bin" "$model" > start.sh
+systemd-run --user --collect --unit=neuro-e2b /bin/bash "$dir/start.sh"
+for i in {1..120}; do
+  if curl -fs "$api/health" >/dev/null && ready; then exit 0; fi
+  systemctl --user is-active --quiet neuro-e2b || break
+  sleep 1
+done
+journalctl --user -u neuro-e2b -n 30 --no-pager
+exit 1
