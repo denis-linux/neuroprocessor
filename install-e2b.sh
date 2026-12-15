@@ -32,7 +32,26 @@ api=http://127.0.0.1:8080
 ready(){
   curl -fs --max-time 4 "$api/v1/models" | python3 -c 'import json,sys; ids=[x["id"] for x in json.load(sys.stdin)["data"]]; print(ids); sys.exit(not any("gemma-4-e2b-it-q4_k_m" in x.lower() for x in ids))'
 }
-if ready 2>/dev/null; then echo 'Using running E2B server'; exit 0; fi
+check_flag(){
+  "$1" --help 2>&1 | grep -E -- '--reasoning[ =]' >/dev/null || {
+    echo 'Update llama-server to a build supporting --reasoning off'; exit 1;
+  }
+}
+if ready 2>/dev/null; then
+  pid=$(systemctl --user show neuro-e2b.service -p MainPID --value 2>/dev/null || true)
+  if [[ ! $pid =~ ^[1-9][0-9]*$ ]] || [[ ! -f start.sh ]] || ! grep -q ' --jinja .*--port 8080' start.sh; then
+    echo 'External server on 8080. Stop it in its terminal and rerun to apply --reasoning off.'
+    exit 1
+  fi
+  if grep -zFxq -- '--reasoning' "/proc/$pid/cmdline" && python3 -c 'import sys; sys.exit(b"--reasoning\0off\0" not in open(sys.argv[1],"rb").read())' "/proc/$pid/cmdline"; then
+    echo 'E2B already running with --reasoning off'
+    exit 0
+  fi
+  check_flag "/proc/$pid/exe"
+  sed -i.bak -E 's/ --jinja( --reasoning (auto|on|off))? --host/ --jinja --reasoning off --host/' start.sh
+  grep -q -- ' --reasoning off --host' start.sh || exit 1
+  systemctl --user restart neuro-e2b
+else
 python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",8080))' || { echo 'Port 8080 busy. Check /v1/models. Nothing stopped.'; exit 1; }
 file=gemma-4-E2B-it-Q4_K_M.gguf
 repo=lmstudio-community/gemma-4-E2B-it-GGUF
@@ -61,8 +80,10 @@ if [[ -z $bin ]]; then
   cmake --build llama.cpp/build --target llama-server -j4
   bin="$dir/llama.cpp/build/bin/llama-server"
 fi
-printf '#!/bin/bash\nexec %q -m %q -ngl 99 -c 8192 -t 8 -np 1 --jinja --host 127.0.0.1 --port 8080\n' "$bin" "$model" > start.sh
+check_flag "$bin"
+printf '#!/bin/bash\nexec %q -m %q -ngl 99 -c 8192 -t 8 -np 1 --jinja --reasoning off --host 127.0.0.1 --port 8080\n' "$bin" "$model" > start.sh
 systemd-run --user --collect --unit=neuro-e2b /bin/bash "$dir/start.sh"
+fi
 for i in {1..120}; do
   if curl -fs "$api/health" >/dev/null && ready; then exit 0; fi
   systemctl --user is-active --quiet neuro-e2b || break
