@@ -1,0 +1,7 @@
+{
+    "test_autograd_backward": "test the gtn.backward function to compute gradients through graph operations like add and scalar_graph",
+    "test_forward_score_grad": "test the gtn.forward_score gradient computation with numerical gradient checking on weighted transducers",
+    "test_viterbi_score_grad": "test the gtn.viterbi_score gradient computation for finding maximum-weight paths in graph transducers",
+    "test_viterbi_path_grad": "test the gtn.viterbi_path gradient computation and chaining with forward_score through union",
+    "test_sample_grad": "test the gtn.sample gradient computation where sampled path labels accumulate gradient counts per arc"
+}

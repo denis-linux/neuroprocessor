@@ -1,225 +1,135 @@
-# Neuroprocessor
+# OpenAgent Tools (OATs)
 
-**Learn once. Execute repeatedly.**
+- A repo for those trying to power up small-to-large models with a tool-calling prompt index we're calling the [OpenAgent Tools Protocol (OATs)](https://openagent.tools). Using OATs lets developer and security teams curate supported tools with easy-to-edit json and markdown files.
 
-Neuroprocessor is an experimental architecture for an AI system that learns how to avoid repeated neural inference. Instead of storing only answers, it aims to turn successful solutions into executable programs.
+- OATs is a self-hosted tool-calling approach for agents and humans to align on approved tools.
 
-The first implementation is a copy of [Linux Agent](https://github.com/denis-linux/linux-agent), snapshot [957e733](https://github.com/denis-linux/linux-agent/commit/957e7334c36dac6ff51424c7b57eff422e4f5c48). Linux is the initial experimental environment, not the intended limit of the architecture.
+- The initial use case is moderating multi-agentic tool discovery, guidance, resolution and usage on a filesystem containing 20600+ git repos using over 2.1 TB disk space.
 
-## How it works
+![OpenAgent Tools - Architecture - Intro Tool Calling Pipeline for Powering Up Small AI Models](https://raw.githubusercontent.com/district-solutions/open-agent-tools/refs/heads/main/docs/open-agent-tools-intro-tool-calling-pipeline-for-powering-up-small-ai-models.jpg)
 
-The central research question: after solving a task for the first time, can the system solve the next instance without running the neural network again?
+## The Problem
 
-### Step 1 — Receive a task
+Large language models (LLMs) require expensive GPU infrastructure. This project explores how we enabled **small tool-calling models** like Google's **FunctionGemma (functiongemma-270m-it)** to accurately determine the correct tool, source code, function, and API across many repositories — without needing large GPUs.
 
-The user describes an operation in natural language. The initial implementation accepts Linux tasks through a terminal command.
+## The Idea: A Prompt Index for Small Function-Calling Models
 
-### Step 2 — Check executable memory
+By data-mining leading AI repositories, we started preprocessing the source code across multiple passes. Each pass continues to extract, learn, and compress the source code into structured, indices that a small model can semantically use to match with "similar" prompts to the "best" tools and the underlying source code.
 
-A dispatcher checks whether a suitable tool already exists. In the current prototype, routing uses explicit command patterns. The future universal dispatcher should identify task type, parameters and applicability conditions.
+The result is a **fast, high-quality tool-calling approach that hopefully runs on constrained hardware with many plug-and-play tools**.
 
-### Step 3 — Execute a known operation
+- We also publish a parquet file to the [OpenAgent Tools dataset on Huggingface](https://huggingface.co/datasets/open-agent-tools/open-tools) that complements the json files in the root repo directory.
 
-If a matching tool is available, run its Python code on current inputs. Do not reuse stale answers. No model request is necessary for the supported direct routes.
+- There are over **484,000** tool-calling ready-to-use in this repo. And there are [OATs 141K rows in the 20260508 parquet collected from 234 leading ai-centric/ai-adjacent github repos](https://huggingface.co/datasets/open-agent-tools/open-tools/blob/main/dataset.open-agent-tools.ai-repos.repo-uses.20260508.parquet).
 
-### Step 4 — Solve an unfamiliar operation
+- Reach out if you want to add a new repo!!
 
-For the supported synthesis experiment, the model generates Python source. In experimental general shell mode, it instead generates Bash scripts, receives actual command output and can revise its approach. General shell tasks do not yet automatically become reusable tools.
+### Validated Models
 
-### Step 5 — Ask how to avoid repeating inference
+- [google/functiongemma-270m-it](https://huggingface.co/google/functiongemma-270m-it)
 
-The intended universal learning stage extracts the reusable operation from the solution, separates variable inputs from fixed logic, defines a tool interface and identifies its preconditions. This stage is currently implemented only as a narrow temperature conversion experiment, not a general post-task compiler.
+### Inference Harness Component Inspiration
 
-### Step 6 — Verify the candidate
+- [Google Colab - Full function calling sequence with FunctionGemma](https://colab.research.google.com/github/google-gemma/cookbook/blob/main/docs/functiongemma/full-function-calling-sequence-with-functiongemma.ipynb)
+- [HuggingFace Transformers Apply Chat Template with Include Tools](https://github.com/huggingface/transformers/blob/53b92b94ed7e48ff5db11b88a271cb8941c2df9e/src/transformers/processing_utils.py#L1671)
+- [HuggingFace FunctionGemma Basic Usage](https://huggingface.co/google/functiongemma-270m-it#basic-usage)
+- [HuggingFace Function Calling](https://huggingface.co/docs/hugs/guides/function-calling)
+- [HuggingFace Tool Use](https://huggingface.co/docs/transformers/chat_extras)
+- [HuggingFace Tool Calling Server](https://github.com/huggingface/transformers/blob/53b92b94ed7e48ff5db11b88a271cb8941c2df9e/docs/source/en/serve-cli/serving.md#tool-calling)
+- [HuggingFace Tiny Agent Server](https://github.com/huggingface/transformers/blob/53b92b94ed7e48ff5db11b88a271cb8941c2df9e/docs/source/en/serve-cli/tiny_agents.md)
+- [HuggingFace Chat Templating](https://github.com/huggingface/transformers/blob/53b92b94ed7e48ff5db11b88a271cb8941c2df9e/docs/source/en/chat_templating.md)
+- [HuggingFace Transformers AutoProcessor](https://github.com/huggingface/transformers/blob/53b92b94ed7e48ff5db11b88a271cb8941c2df9e/src/transformers/models/auto/processing_auto.py#L219)
+- [Unsloth FunctionGemma Tutorial](https://unsloth.ai/docs/models/tutorials/functiongemma)
+- [Open WebUI Tool Calling](https://docs.openwebui.com/features/extensibility/plugin/tools/)
+- [Open WebUI Function Calling](https://docs.openwebui.com/features/extensibility/plugin/functions/)
+- [Open WebUI Skills](https://docs.openwebui.com/features/open-terminal/use-cases/advanced-workflows/#what-are-skills)
+- [Open WebUI Tool Servers](https://github.com/open-webui/openapi-servers/)
+- [LiteLLM Tool Calling](https://docs.litellm.ai/docs/completion/function_call)
+- [LiteLLM Completion Function API](https://docs.litellm.ai/completion/input)
+- [vLLM Tool Calling SDK](https://docs.vllm.ai/en/stable/features/tool_calling/)
+- [vLLM Tool Calling with OpenAI Completion Protocol](https://docs.vllm.ai/en/stable/examples/online_serving/openai_chat_completion_client_with_tools/)
+- [vLLM Function Gemma Tool Call Parser](https://docs.vllm.ai/en/stable/features/tool_calling/?h=functiongemma#functiongemma-models-functiongemma)
 
-Check syntax, allowed operations and independent test cases. Reject failing candidates and return feedback to the model. The current temperature experiment checks an AST and three fixtures; this is not a general security sandbox or proof of correctness.
+---
 
-### Step 7 — Store the learned operation
+## Architecture Overview
 
-Save a passing tool in executable memory. Store concise procedures and observed error lessons separately. A future registry will record input types, permissions, verification evidence and version information.
+The system has three main components that work together in a pipeline:
 
-### Step 8 — Reuse or fall back
+Source Repos → CodeWalker (crawl + annotate) → Protocol Compiler (aggregate) creates Index → Setup Tool Calling Pipeline to Use Index → FunctionGemma (infer)
 
-On subsequent supported requests, execute the stored program with fresh inputs. If the operation is not applicable or fails verification, the intended architecture falls back to reasoning and revalidation rather than blindly trusting memory.
+## The Full Pipeline
 
-```text
-Task
-  |
-  v
-Tool dispatcher ---- known tool ---> Execute ---> Result
-  |
-  | unfamiliar task
-  v
-Neural reasoning ---> Candidate solution
-  |
-  v
-Extract reusable operation (research goal)
-  |
-  v
-Independent verification
-  | pass                 | fail
-  v                      v
-Executable memory       Revise or reject
-```
+### Artifacts - Tool Indices
 
-## What is learned?
+We run this pipeline to manage 3 types of artifacts for the Protocol Index JSON file:
 
-Procedural knowledge: how to perform an operation, not just what answer was returned. The neural model acts as a reasoning and code-generation component; ordinary programs execute learned operations. Model weights remain unchanged. This is external procedural learning, not conventional fine-tuning.
+1) per python file aka the ``.py.AGENT.python.tools.json`` file for detailed chunks.
+2) per directory aka the ``dir`` file for a detailed summary.
+3) per repo aka the ``repo_uses`` file for a reference to the top tool uses and tool prompts for each python file.
 
-## First experimental result
+### Workflow
 
-On a Xeon E5-2697 v4 / RTX 3050 system, the Linux Agent predecessor generated a CPU temperature conversion function in about three seconds, passed three fixture tests and reused the saved function on the second request without inference. Disk and RAM tools were prewritten. The sensor collector was also prewritten. These results establish a narrow proof of concept, not universal autonomous learning.
+1) Crawl & Annotate
 
-## Next research stage
+    ```
+    tool.py -d /path/to/repo
+    ```
 
-Generalize the tool registry beyond Linux, support typed parameters, independent task-specific tests, permission isolation, safe tool updates and reliable fallback. Measure task success, inference calls avoided, latency and resource consumption on unseen tasks. The copied implementation retains the Linux Agent command and memory paths until the universal architecture is developed.
+    → Generates ``.AGENT.python.tools.json`` breadcrumbs for all source
 
+2) Compile Protocol into an Index JSON file
 
-## Next development milestone — MCP-backed procedural knowledge
+    ```
+    compile_protocol_for_dir.py -d /path/to/repo
+    ```
 
-**Planned architecture, not yet implemented.** Replace direct agent-managed memory files with a dedicated knowledge service exposed through Model Context Protocol (MCP). MCP is the interface, not the database itself. The storage engine, semantic retrieval implementation and deployment model will be selected later.
+    → Aggregates breadcrumbs + AST data into CoderToolManifest
+    store the ``AGENT.repo_uses.python.tools.json`` file in a repo base dir: ``.ai/AGENT.repo_uses.python.tools.json`` or in other warm storage options: redis, s3, postgres.
 
-### Request lifecycle
+3) Setup Tool Calling Harness to Use Index and Infer with Small Model
 
-1. Receive a natural-language request and identify the intended operation and relevant parameters.
-2. Query the knowledge service through MCP for previously learned operations, instructions, tools and error lessons. Use fast semantic retrieval rather than asking the model to scan memory files. Return relevant records and their applicability conditions.
-3. If a suitable verified Python tool exists, execute it with fresh inputs. Preserve a direct execution path without neural inference where routing permits.
-4. If a relevant instruction exists, return the previously learned procedure to the agent and use it to complete the request. An instruction may still require model reasoning; do not confuse instruction reuse with inference-free tool execution.
-5. If knowledge is missing or inapplicable, solve the task using the model and available execution mechanisms.
-6. After execution, assess the actual result and determine whether the task produced new reusable knowledge: a new procedure, command, Python tool, correction or error lesson.
-7. Submit the new or improved knowledge through MCP. Validate it, check for duplicates and conflicts, and save it as a new or updated record. Unverified candidates must not become trusted executable knowledge automatically.
-8. On the next semantically similar request, retrieve the stored procedure or tool rather than rediscovering the solution. If reuse fails, fall back to reasoning and submit a verified correction.
+    Focused on a fast, cheap, quality harness that can keep all models in memory without downtime. we integrated a lightweight model to "determine the best tool" using BM25. cross-encoder validation supported is available but was not needed at the moment because of the high quality results.
 
-### Knowledge and executable tools
+    → BM25 retrieval → sorted results containing the initial list of source files and uses the tool-calling model should try next.
 
-The service should manage two complementary kinds of procedural knowledge:
+4) Infer with Small Model using similarities how we think about python source code
 
-- **Instructions:** searchable task descriptions, parameterized steps, commands, prerequisites, expected results and error lessons.
-- **Tools:** searchable descriptions of reusable Python programs written by the agent, their source or artifact reference, input/output schemas, applicability conditions, permissions, versions and verification evidence.
+    ```
+    start_harness.py -p "get utc"
+    ```
 
-The agent should be able to discover a tool semantically, retrieve its interface and invoke it through a controlled execution path. New tools should be tested independently before activation. Existing tools should be updated with version history and rollback support. Semantic similarity alone must not authorize execution; validate parameters, permissions and preconditions.
+    → BM25 retrieval → FunctionGemma tool selection → tool execution -> done
 
-### Proposed MCP operations (conceptual)
+## Why This Matters
 
-| Operation | Purpose |
-| --- | --- |
-| `search_knowledge` | Find relevant instructions, tools and lessons by meaning. |
-| `get_instruction` | Return the stored procedure and applicability conditions. |
-| `get_tool` | Return a tool's interface, version and verification metadata. |
-| `execute_tool` | Invoke an approved tool with validated fresh inputs. |
-| `submit_learning` | Submit new procedures, tools or corrections for validation and storage. |
+AI Reasons
 
-These names are illustrative, not a finalized API. The execution service may be separate from the knowledge store. The agent should no longer need to manage knowledge files directly.
+- **No large GPUs needed:** FunctionGemma 270M runs on consumer hardware.
+- **Simple user prompts work:** A query like ``get utc`` matches across all relevant source code spanning hundreds of repositories.
+- **Prompt index replaces brute-force search:** Preprocessed semantic breadcrumbs let the model match on compressed, highly-qualified text chunks instead of scanning raw source code.
+- **Scalable across repos:** The crawl → compile → infer pipeline works on any python repository.
 
-### Research and acceptance criteria
+Human Reasons
 
-- Demonstrate a new task being solved, verified, stored via MCP and reused on a differently worded request.
-- Demonstrate both instruction reuse and automatically generated Python tool reuse.
-- Measure semantic retrieval latency, task success, incorrect matches, inference calls avoided and end-to-end latency.
-- Verify that failed tasks and unsafe or untested tools do not enter trusted memory.
-- Preserve existing working functionality while migrating the memory layer.
+- We have 1000s of pre-ai, home-grown command line tools this approach already works with and we wanted to share.
+- We wanted to help others build similar solutions.
+- We want to hear ways we can make this better.
+- We wanted to share how to compile a dataset with a tool-calling segmentation approach.
+- Reduce the large cloud models dependencies by recording and curating how self-hosted long-running tool calling chains perform. Capturing this data enables your team to train and finetune your own internal models on preferred tool chain pathways (tool graph efficiency optimization).
 
-This is external procedural learning: the system accumulates reusable capabilities without changing model weights. The immediate milestone is to document this architecture; implementation choices and experiments follow separately.
+---
 
-## Current implementation and installation
+## Using the Dataset on Hugging Face
 
-## Memory
+We are releasing the index tool calling files and the [open-agent-tools dataset](https://huggingface.co/datasets/open-agent-tools/open-tools) on Hugging Face. You can use the Hugging Face model [google/functiongemma-270m-it](https://huggingface.co/google/functiongemma-270m-it) with the repo-level, directory-level, or source code file in these repos.
 
-```text
-~/linux-agent/
-  AGENTS.md       General rules
-  tools/          Reusable Python programs
-  instructions/   Short step-by-step recipes
-  errors/         Lessons from observed mistakes
-```
+The protocol allows you to leverage the small model with:
 
-## Install
+1. **Repo-level:** Full repository contexts compiled into manifests.
+2. **Directory-level:** Specific subdirectories and their associated tools.
+3. **File-level:** Individual source code files and their semantic breadcrumbs.
 
-Linux, Python 3.9+, Git, Bash and standard GNU utilities. No pip dependencies.
+This enables flexible, lightweight function calling without requiring large-scale GPU resources.
 
-```bash
-git clone https://github.com/denis-linux/linux-agent.git
-cd linux-agent
-bash install.sh
-export PATH="$HOME/.local/bin:$PATH"
-```
-
-The installer checks syntax and runs offline tests. It does not download model weights or install inference servers.
-
-## Backends
-
-HTTP REST with OpenAI-compatible streaming Chat Completions (SSE), not gRPC.
-
-### Local llama.cpp
-
-Install llama.cpp separately and obtain a compatible GGUF model. Start in another terminal:
-
-```bash
-llama-server -m /path/to/model.gguf --alias qwen --host 127.0.0.1 --port 8095 -c 8192 -ngl 0 --jinja
-```
-
-CPU-only is the portable starting point. Configure GPU offload for your hardware.
-
-```bash
-export LINUX_AGENT_BASE_URL=http://127.0.0.1:8095/v1
-export LINUX_AGENT_MODEL=qwen
-linux-agent "Проверь температуру процессора"
-```
-
-Optional automatic local launch: set LINUX_AGENT_GGUF to the model path, LINUX_AGENT_LLAMA_SERVER to the executable, and LINUX_AGENT_LLAMA_ARGS to runtime flags. Requires the default loopback URL.
-
-### Other local servers (e.g. Ollama)
-
-Start your server and download the desired model separately.
-
-```bash
-unset LINUX_AGENT_GGUF
-export LINUX_AGENT_BASE_URL=http://127.0.0.1:11434/v1
-export LINUX_AGENT_MODEL=qwen3:4b
-linux-agent "Проверь температуру процессора"
-```
-
-### External API
-
-```bash
-unset LINUX_AGENT_GGUF
-export LINUX_AGENT_BASE_URL=https://api.openai.com/v1
-export LINUX_AGENT_MODEL=gpt-4.1-mini
-read -rsp 'API key: ' LINUX_AGENT_API_KEY; echo
-export LINUX_AGENT_API_KEY
-linux-agent "Проверь температуру процессора"
-```
-
-Use a model available to your account supporting streaming Chat Completions and the request parameters. Other compatible providers use their own URL, model and key. Never commit API keys. Remote providers may charge and receive task text, selected memory and terminal output. Non-compatible native APIs need adapters. Alternative backends are configurable but not integration-tested yet.
-
-## Experimental general shell mode
-
-Unknown tasks are rejected by default. On an isolated disposable test machine:
-
-```bash
-LINUX_AGENT_ALLOW_SHELL=1 linux-agent "Покажи версию ядра Linux"
-```
-
-The model generates Bash, the runner checks syntax, executes commands, feeds output back and retries within a bounded loop. **Not sandboxed:** arbitrary commands run with your user's permissions, including existing noninteractive sudo permissions. Do not run as root, grant broad NOPASSWD access or use production systems or sensitive data. Exit code zero does not establish task success. Logs may contain secrets. Restricted temperature AST validation is not a general-purpose sandbox.
-
-## Development
-
-The goal is a model-independent Linux agent that gradually turns new tasks into verified, parameterized programs. General tool synthesis, independent verification, isolation and cross-provider integration tests are next steps.
-
-Run offline tests: `python3 -m unittest -v test_agent`.
-
-Author: Denis Konovalov. Developed with AI assistance.
-
-## Experimental MCP memory prototype
-
-Run from the repository checkout (Python 3.10+):
-
-```bash
-python3 -m venv .venv
-.venv/bin/pip install -r requirements-mcp.txt
-LINUX_AGENT_MCP=1 LINUX_AGENT_ALLOW_SHELL=1 .venv/bin/python linux_agent.py "Покажи версию ядра Linux"
-.venv/bin/python memory_server.py list
-.venv/bin/python memory_server.py approve RECORD_ID
-```
-
-Use shell mode only on an isolated disposable machine. The first semantic request downloads a multilingual MiniLM model. MCP mode retrieves approved instructions and errors and submits candidate instructions after shell execution. Review candidates before approval: exit code zero alone is not independent verification. Existing direct Python tools and error writing still use legacy files; arbitrary tool synthesis, tool execution through MCP, automatic verification and a persistent MCP session are not implemented. The current stdio client starts a server per request, so model initialization overhead is expected. Both repositories share the default database path; override AGENT_MEMORY_DB to isolate them. The standard installer still installs the legacy standalone agent; use the checkout commands above for MCP mode. Integration tests have not yet been run.
+authors: Jay Johnson & Kevin Newcomb

@@ -1,0 +1,7 @@
+{
+    "build_gtn_package": "build the gtn python package with cmake extensions for graph transducer networks",
+    "build_gtn_cmake_extension": "build a cmake extension module for gtn with automatic differentiation and WFST support",
+    "build_gtn_release": "build the gtn package in release mode with optimized cmake build flags",
+    "review_cmakebuild_class": "review the CMakeBuild class that configures and runs cmake for gtn extension modules",
+    "review_cmakextension_class": "review the CMakeExtension class that creates extension modules without source files"
+}
