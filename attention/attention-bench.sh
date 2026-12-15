@@ -57,7 +57,7 @@ out=Path('results');out.mkdir(exist_ok=True)
 summary={}
 def run(args, capture=False):
     return subprocess.run(args,check=True,stdout=subprocess.PIPE if capture else None,text=True).stdout
-for name in ['rag','qmd']:
+for name in ['rag','qmd-bm25','qmd']:
     start=time.monotonic()
     try:
         if name=='rag':
@@ -68,11 +68,11 @@ for name in ['rag','qmd']:
                 run(['qmd','collection','add',str(Path('corpus').resolve()),'--name','rfc9110'])
                 marker.touch()
             run(['qmd','update'])
-            run(['qmd','embed'])
+            if name=='qmd': run(['qmd','embed'])
         idx=time.monotonic()-start
         rows=[]
         for i,(query,gold) in enumerate(cases,1):
-            args=['mcp-local-rag','query','--limit','3',query] if name=='rag' else ['qmd','query',query,'--json','-n','3','-c','rfc9110']
+            args=['mcp-local-rag','query','--limit','3',query] if name=='rag' else ['qmd','search' if name=='qmd-bm25' else 'query',query,'--json','-n','3','-c','rfc9110']
             print(name,i,query,flush=True)
             t=time.monotonic()
             raw=json.loads(run(args,True))
