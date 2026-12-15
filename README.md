@@ -1,3 +1,54 @@
+## Gemma 4 E2B Instruct Q4_K_M на Ubuntu с доступом с Mac
+
+[Установщик](install-e2b.sh) запускает текстовый llama-server и готовит [MCP-клиент](local-e2b/gemma_mcp.py). Это отдельный вариант запуска. Исходная документация OpenAgent Tools приведена ниже.
+
+### 1. Подготовка
+
+На сервере нужны Ubuntu с пользовательской сессией systemd, Python 3.10+, SSH и доступ к GitHub, PyPI и Hugging Face. Запускайте от обычного пользователя. Для установки системных пакетов нужен sudo. Для RTX 3050 проверьте `nvidia-smi`. Подойдёт современный llama-server с поддержкой Gemma 4 и CUDA в PATH, ~/llama.cpp/build/bin или ~/llama-upstream/build/bin. Если бинарника нет, установщик соберёт текущую версию llama.cpp с CUDA. Для сборки заранее установите CUDA Toolkit и проверьте `nvcc --version`.
+
+### 2. Запуск с Mac
+
+Замените user@server на логин и IP Ubuntu. При первом подключении сверьте отпечаток SSH. При входе по паролю запрос может повториться. SSH-ключ необязателен.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/denis-linux/neuroprocessor/main/install-e2b.sh -o install-e2b.sh && bash install-e2b.sh user@server
+```
+
+После последнего входа откройте http://127.0.0.1:18080/ и оставьте терминал открытым. Ctrl+C закрывает туннель. Для установки прямо на Ubuntu выполните ту же команду без user@server и откройте http://127.0.0.1:8080/ на сервере.
+
+### 3. Что происходит на Ubuntu
+
+1. Скрипт создаёт окружение в ~/.local/share/neuroprocessor/e2b, загружает Python-файлы из фиксированного коммита, устанавливает зависимости и проверяет MCP без модели.
+2. Если /v1/models уже возвращает имя gemma-4-E2B-it-Q4_K_M, скрипт использует этот процесс. При другом занятом порте он останавливает установку, сохраняя запущенный процесс.
+3. Скрипт проверяет SHA-256 [файла GGUF](https://huggingface.co/lmstudio-community/gemma-4-E2B-it-GGUF/blob/main/gemma-4-E2B-it-Q4_K_M.gguf) в /mnt/fast/AIMODELS/lmstudio-community/gemma-4-E2B-it-GGUF и каталоге установки. Если подходящей копии нет, curl скачивает модель с докачкой через .part. При ошибке контрольной суммы переименуйте повреждённый .part и повторите запуск.
+4. Сервер слушает только 127.0.0.1:8080. Используются 8192 токена контекста, 8 потоков, один слот, Jinja и запрос выгрузки 99 слоёв на GPU. Фактическую выгрузку проверьте в журнале.
+
+### 4. Проверка и управление на Ubuntu
+
+```bash
+cd ~/.local/share/neuroprocessor/e2b
+curl -fsS http://127.0.0.1:8080/v1/models
+venv/bin/python gemma_mcp.py "Сколько свободной оперативки?"
+venv/bin/python gemma_mcp.py --bench
+```
+
+Инструменты доступны через этот CLI. Веб-чат сам по себе их не вызывает. Поиск файлов и Git используют текущий каталог. bench.py относится к отдельному эксперименту FunctionGemma 270M и требует дополнительных библиотек из его заголовка.
+
+Для процесса, созданного установщиком, журнал и остановка доступны отдельно.
+
+```bash
+journalctl --user -u neuro-e2b -n 50 --no-pager
+systemctl --user stop neuro-e2b
+```
+
+Служба временная и может завершиться после выхода из последней сессии. После перезагрузки повторите `bash install-e2b.sh user@server` на Mac. Если сервер работает, достаточно туннеля.
+
+```bash
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:18080:127.0.0.1:8080 user@server
+```
+
+---
+
 # OpenAgent Tools (OATs)
 
 - A repo for those trying to power up small-to-large models with a tool-calling prompt index we're calling the [OpenAgent Tools Protocol (OATs)](https://openagent.tools). Using OATs lets developer and security teams curate supported tools with easy-to-edit json and markdown files.
