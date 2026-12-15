@@ -19,9 +19,11 @@ CASES = [
     ("Show GPU memory", "get_gpu_status", ""),
     ("Git status", "git_status", ""),
 ]
+CASES += [["Как давно сервер перезагружался?","get_uptime",""],["Покажи load average за 15 минут","get_load_average",""],["Какой Xeon установлен?","get_cpu_info",""],["Сколько занято свопа?","get_swap",""],["Какое ядро сейчас загружено?","get_kernel",""],["Какая версия Ubuntu?","get_os_release",""],["Как называется этот хост?","get_hostname",""],["Который сейчас час на сервере?","get_time",""],["Куда примонтированы файловые системы?","get_mounts",""],["Покажи разделы NVMe","get_block_devices",""],["Какие счётчики операций ввода-вывода у дисков?","get_disk_io",""],["Сколько байт прошло через сетевые интерфейсы?","get_network_io",""],["Кто из процессов съедает больше всего RAM?","get_top_memory_processes",""],["До скольких градусов нагрелась RTX?","get_gpu_temperature",""],["Сколько ватт потребляет видеокарта?","get_gpu_power",""],["Какие процессы занимают память CUDA?","get_gpu_processes",""],["Сколько места осталось на диске?","get_disk_usage",""],["Покажи пять последних коммитов","git_log",""],["Поищи в сохранённых заметках cuda","search_memory","cuda"],["Сочини хокку о луне","none",""]]
 ARGS = {"find_file": "name", "search_memory": "query"}
 NAMES = {"get_memory", "get_disk_usage", "get_gpu_status", "get_top_processes",
          "git_status", "git_log", *ARGS}
+NAMES.update(["get_uptime","get_load_average","get_cpu_info","get_swap","get_kernel","get_os_release","get_hostname","get_time","get_mounts","get_block_devices","get_disk_io","get_network_io","get_top_memory_processes","get_gpu_temperature","get_gpu_power","get_gpu_processes"])
 
 
 async def choose(http, model, tools, question):
@@ -84,6 +86,8 @@ async def run(a):
             print("MCP:", ", ".join(tools))
             if a.bench:
                 hits = 0
+                executed = 0
+                wanted = sum(name != "none" for _, name, _ in CASES)
                 for q, expected, arg in CASES:
                     start = time.perf_counter()
                     try:
@@ -95,7 +99,15 @@ async def run(a):
                     hits += ok
                     print("OK" if ok else "FAIL", q, result,
                           round(1000*(time.perf_counter()-start)), "ms", flush=True)
-                print(f"Routing only: {hits}/{len(CASES)}")
+                    if ok and expected != "none":
+                        args = {ARGS[expected]:arg} if expected in ARGS else {}
+                        response = await client.call_tool(expected, arguments=args)
+                        success = not response.isError and bool(response.content)
+                        executed += success
+                        if not success:
+                            print("MCP FAIL", expected, response.content)
+                print(f"MCP calls succeeded: {executed}/{wanted} (routing misses count as failures)")
+                print(f"Routing: {hits}/{len(CASES)}")
                 return
             while True:
                 try:
