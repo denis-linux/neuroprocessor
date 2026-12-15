@@ -52,7 +52,26 @@ if ready 2>/dev/null; then
   grep -q -- ' --reasoning off --host' start.sh || exit 1
   systemctl --user restart neuro-e2b
 else
-python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",8080))' || { echo 'Port 8080 busy. Check /v1/models. Nothing stopped.'; exit 1; }
+if ! python3 - <<'PY'
+import socket, time, errno, sys
+for attempt in range(16):
+    with socket.socket() as sock:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            sock.bind(("127.0.0.1", 8080))
+            sock.listen(1)
+            break
+        except OSError as exc:
+            if exc.errno != errno.EADDRINUSE:
+                raise
+            if attempt == 15:
+                sys.exit("Port 8080 still busy. No process stopped.")
+    time.sleep(1)
+PY
+then
+  ss -ltnp 'sport = :8080' || true
+  exit 1
+fi
 file=gemma-4-E2B-it-Q4_K_M.gguf
 repo=lmstudio-community/gemma-4-E2B-it-GGUF
 sha=71e6e8cb64a76da1a734fb8f6ba389d2784950d9902f5e87244fca0a15190c94
