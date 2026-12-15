@@ -25,9 +25,17 @@ NAMES = {"get_memory", "get_disk_usage", "get_gpu_status", "get_top_processes",
 
 
 async def choose(http, model, tools, question):
-    schema = {"type":"object", "additionalProperties":False,
-              "properties":{"tool":{"type":"string","enum":[*tools, "none"]},
-                            "value":{"type":"string"}}, "required":["tool","value"]}
+    # Constrain the argument at decoding time, then validate locally as well.
+    plain = [k for k in tools if k not in ARGS] + ["none"]
+    def branch(names, value):
+        return {"type":"object", "additionalProperties":False,
+                "properties":{"tool":{"type":"string","enum":names}, "value":value},
+                "required":["tool","value"]}
+    choices = [branch(plain, {"const":""})]
+    with_args = [k for k in tools if k in ARGS]
+    if with_args:
+        choices.append(branch(with_args, {"type":"string","minLength":1,"maxLength":256}))
+    schema = {"anyOf":choices}
     catalog = "\n".join(f"{k}: {v.description}" for k,v in tools.items())
     system = ("Choose one tool for the user's request. Return JSON with tool and value. "
               "GPU memory, VRAM and видеопамять always mean get_gpu_status. "
@@ -41,9 +49,16 @@ async def choose(http, model, tools, question):
         "response_format":{"type":"json_object","schema":schema}})
     if r.is_error:
         raise ValueError(f"HTTP {r.status_code} {r.text[:500]}")
-    data = json.loads(r.json()["choices"][0]["message"]["content"])
+    raw = r.json()["choices"][0]["message"]["content"]
+    try:
+        return validate(json.loads(raw), tools, question)
+    except (ValueError, KeyError, TypeError) as exc:
+        raise ValueError(f"{exc} | raw={repr(raw)[:500]}") from exc
+
+
+def validate(data, tools, question):
     name, value = data["tool"], data["value"]
-    if name not in tools and name != "none":
+    if name not in NAMES.intersection(tools) and name != "none":
         raise ValueError("Unknown tool")
     if not isinstance(value, str) or len(value)>256 or set(data)!={"tool","value"}:
         raise ValueError("Invalid response")
