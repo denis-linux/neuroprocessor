@@ -96,6 +96,102 @@ def search_memory(query: str) -> str:
         return "\n".join(r[0] for r in rows)[:3000] or "No matches"
 
 
+@server.tool()
+def get_uptime() -> str:
+    """Uptime. Время работы после загрузки."""
+    return command("uptime", "-p")
+
+
+@server.tool()
+def get_load_average() -> str:
+    """System load average за 1, 5 и 15 минут."""
+    return command("cat", "/proc/loadavg")
+
+
+@server.tool()
+def get_cpu_info() -> str:
+    """CPU model, cores and architecture. Модель процессора и ядра."""
+    return command("lscpu")
+
+
+@server.tool()
+def get_swap() -> str:
+    """Swap usage. Размер и использование подкачки."""
+    return command("free", "-h")
+
+
+@server.tool()
+def get_kernel() -> str:
+    """Linux kernel release. Версия ядра."""
+    return command("uname", "-r")
+
+
+@server.tool()
+def get_os_release() -> str:
+    """Linux distribution and release. Дистрибутив и версия ОС."""
+    return command("cat", "/etc/os-release")
+
+
+@server.tool()
+def get_hostname() -> str:
+    """Local hostname. Имя компьютера."""
+    return command("hostname")
+
+
+@server.tool()
+def get_time() -> str:
+    """Local time, date and timezone. Местное время и дата."""
+    return command("date", "--iso-8601=seconds")
+
+
+@server.tool()
+def get_mounts() -> str:
+    """Mounted filesystems and mount points. Точки монтирования."""
+    return command("findmnt", "-rn", "-o", "TARGET,FSTYPE")
+
+
+@server.tool()
+def get_block_devices() -> str:
+    """Block devices and partitions. Диски и разделы."""
+    return command("lsblk", "-o", "NAME,TYPE,SIZE,MODEL")
+
+
+@server.tool()
+def get_disk_io() -> str:
+    """Cumulative block device I/O counters. Счётчики чтения и записи дисков."""
+    return command("cat", "/proc/diskstats")
+
+
+@server.tool()
+def get_network_io() -> str:
+    """Network interface byte and packet counters. Сетевой трафик по интерфейсам."""
+    return command("cat", "/proc/net/dev")
+
+
+@server.tool()
+def get_top_memory_processes() -> str:
+    """Processes using most RAM. Процессы по потреблению ОЗУ."""
+    return "\n".join(command("ps", "-eo", "pid,comm,rss", "--sort=-rss").splitlines()[:11])
+
+
+@server.tool()
+def get_gpu_temperature() -> str:
+    """GPU temperature in Celsius. Температура видеокарты."""
+    return command("nvidia-smi", "--query-gpu=name,temperature.gpu", "--format=csv")
+
+
+@server.tool()
+def get_gpu_power() -> str:
+    """GPU power draw and limit in watts. Потребление и лимит мощности GPU."""
+    return command("nvidia-smi", "--query-gpu=name,power.draw,power.limit", "--format=csv")
+
+
+@server.tool()
+def get_gpu_processes() -> str:
+    """GPU compute process IDs and VRAM per process. Процессы CUDA."""
+    return command("nvidia-smi", "--query-compute-apps=pid,process_name,used_memory", "--format=csv")
+
+
 def tokens(s):
     return re.findall(r"[^\W_]+", s.lower())
 
