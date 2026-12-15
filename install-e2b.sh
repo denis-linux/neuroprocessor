@@ -77,9 +77,11 @@ repo=lmstudio-community/gemma-4-E2B-it-GGUF
 sha=71e6e8cb64a76da1a734fb8f6ba389d2784950d9902f5e87244fca0a15190c94
 valid(){ [[ -f $1 ]] && echo "$sha  $1" | sha256sum -c -; }
 model="$dir/$file"
-if valid "/mnt/fast/AIMODELS/$repo/$file"; then
+if valid "$model"; then
+  echo "Using verified model: $model"
+elif valid "/mnt/fast/AIMODELS/$repo/$file"; then
   model="/mnt/fast/AIMODELS/$repo/$file"
-elif ! valid "$model"; then
+else
   if ! valid "$file.part"; then
     curl -fL --retry 5 -C - "https://huggingface.co/$repo/resolve/main/$file" -o "$file.part"
     valid "$file.part" || { echo "Bad SHA256. Move $PWD/$file.part aside and retry."; exit 1; }
