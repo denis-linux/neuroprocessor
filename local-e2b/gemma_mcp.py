@@ -10,7 +10,7 @@ import httpx
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-API = "http://127.0.0.1:8080/v1"
+API = "http://127.0.0.1:8081/v1"
 CASES = [
     ("Сколько свободной оперативки?", "get_memory", ""),
     ("Сколько занято видеопамяти?", "get_gpu_status", ""),
