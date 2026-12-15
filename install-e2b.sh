@@ -20,7 +20,7 @@ if ! command -v curl >/dev/null || ! command -v git >/dev/null || ! python3 -c '
   sudo apt-get update
   sudo apt-get install -y curl git python3-venv
 fi
-raw=https://raw.githubusercontent.com/denis-linux/neuroprocessor/79b6a05276856df3528ba056b9d8f9acc55dfdb8/local-e2b
+raw=https://raw.githubusercontent.com/denis-linux/neuroprocessor/7e911d84cb9d16abda501e1affdd4b8f00beec17/local-e2b
 for p in bench.py neuro_mcp.py gemma_mcp.py; do
   curl -fsSL --retry 3 "$raw/$p" -o "$p.tmp"
   mv "$p.tmp" "$p"
