@@ -86,19 +86,22 @@ elif ! valid "$model"; then
   fi
   mv "$file.part" "$model"
 fi
-bin=$(command -v llama-server || true)
-for candidate in "$HOME/llama.cpp/build/bin/llama-server" "$HOME/llama-upstream/build/bin/llama-server" "$dir/llama.cpp/build/bin/llama-server"; do
-  if [[ -z $bin && -x $candidate ]]; then bin=$candidate; fi
-done
+bin=${LLAMA_SERVER_BIN:-}
 if [[ -z $bin ]]; then
-  command -v nvcc || { echo 'Install CUDA Toolkit with nvcc or provide llama-server in PATH'; exit 1; }
-  sudo apt-get update
-  sudo apt-get install -y build-essential cmake libssl-dev libcurl4-openssl-dev
-  [[ -d llama.cpp/.git ]] || git clone --depth 1 https://github.com/ggml-org/llama.cpp.git
-  cmake -S llama.cpp -B llama.cpp/build -DGGML_CUDA=ON -DCMAKE_BUILD_TYPE=Release
-  cmake --build llama.cpp/build --target llama-server -j4
-  bin="$dir/llama.cpp/build/bin/llama-server"
+  mapfile -t hits < <(for p in $(pgrep -u "$(id -u)" -x llama-server || true); do readlink -e "/proc/$p/exe" || true; done | sort -u)
+  if (( ${#hits[@]} == 0 )); then
+    mapfile -t hits < <({ command -v llama-server || true; find "$HOME" /mnt/fast /mnt/storage /opt /usr/local -name llama-server -type f -executable ! -path "$dir/llama.cpp/*" -print 2>/dev/null; } | while IFS= read -r path; do realpath -e "$path"; done | sort -u)
+  fi
+  if (( ${#hits[@]} != 1 )); then
+    printf 'Select your optimized executable with LLAMA_SERVER_BIN=/absolute/path/to/llama-server. Candidates:\n'
+    printf '%s\n' "${hits[@]}"
+    exit 1
+  fi
+  bin=${hits[0]}
 fi
+[[ -f $bin && -x $bin ]] || { echo "Invalid llama-server executable: $bin"; exit 1; }
+bin=$(realpath -e "$bin")
+echo "Using installed llama-server: $bin"
 check_flag "$bin"
 printf '#!/bin/bash\nexec %q -m %q -ngl 99 -c 8192 -t 8 -np 1 --jinja --reasoning off --host 127.0.0.1 --port 8081\n' "$bin" "$model" > start-8081.sh
 systemd-run --user --collect --unit=neuro-e2b-8081 /bin/bash "$dir/start-8081.sh"
