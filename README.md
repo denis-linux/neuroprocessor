@@ -184,3 +184,7 @@ The protocol allows you to leverage the small model with:
 This enables flexible, lightweight function calling without requiring large-scale GPU resources.
 
 authors: Jay Johnson & Kevin Newcomb
+
+
+## FNA — постоянная функция, сменяемая рабочая память (16.12.2026)
+[Каноническая спецификация FNA/1](https://github.com/denis-linux/AGI/blob/main/FUNCTIONAL-NEUROPROCESSOR-ARCHITECTURE.md). Нейропроцессор сохраняет функцию и базовые навыки; изменяется доступный опыт, не веса. LLM2 управляет памятью: KEEP/EVICT/LOAD, выбор источников, детализация, поиск пробелов. Контроллер проверяет права, оригиналы, закреплённые факты и бюджет. EVICT исключает из prompt, не удаляет архив. Недостаток знаний — запрос памяти; недостаток способности — другой специалист в пределах разрешений. Простой поиск и проверенный скрипт сохраняют программный fast path. Проект, не реализованный runtime.
